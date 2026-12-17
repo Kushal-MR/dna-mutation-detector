@@ -1,0 +1,19 @@
+\begin{tikzpicture}[font=\sffamily\scriptsize, >=Stealth, node distance=17mm,
+  st/.style={draw, circle, minimum size=14.5mm, align=center, fill=blue!5, inner sep=0pt}]
+\node[st] (I) {IDLE\\000};
+\node[st, right=of I] (S) {SEARCH\\001};
+\node[st, right=of S] (R) {READ\\010};
+\node[st, below=11mm of R] (F) {STOP\\FOUND\\011};
+\node[st, left=of F] (P) {REPORT\\100};
+\draw[->] (I) -- node[above]{S} (S);
+\draw[->] (S) -- node[above]{A} (R);
+\draw[->] (R) -- node[right]{E} (F);
+\draw[->] (F) -- (P);
+\draw[->] (P) -- node[below left]{R} (I);
+\draw[->] (I) edge[loop above] node[above]{S$'$} (I);
+\draw[->] (S) edge[loop above] node[above]{A$'$} (S);
+\draw[->] (R) edge[loop above] node[above]{E$'$} (R);
+\draw[->] (P) edge[loop below] node[below]{R$'$} (P);
+\node[font=\sffamily\tiny, align=left, anchor=south west] at ([xshift=-4mm]I.west |- P.south)
+  {101, 110, 111 $\rightarrow$ IDLE\\(self-correcting)};
+\end{tikzpicture}

@@ -1,0 +1,326 @@
+\documentclass[conference,10pt]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[T1]{fontenc}
+\usepackage{times}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cite}
+\newcommand{\cmp}{\overline}
+\renewcommand{\arraystretch}{1.08}
+
+\begin{document}
+
+\title{A Codon-Aware Digital Logic Detector for\\ Sickle-Cell and $\beta$-Thalassaemia Point Mutations\\ in the Human HBB Gene}
+
+\author{\IEEEauthorblockN{Lakkuru Ramteja (1RV25CS093), Kushal M R (1RV25CS091), Manas Saxena (1RV25CS096)}
+\IEEEauthorblockA{Department of Computer Science and Engineering, RV College of Engineering, Bengaluru, India}}
+
+\maketitle
+
+\begin{abstract}
+Sickle-cell disease and $\beta$-thalassaemia are caused by small changes in one gene, HBB, and India screens millions of people for them every year. We present a fully synchronous digital system, built from gates, flip-flops, counters, comparators and ROMs, that reads the first 50 codons of a patient's two copies of HBB, compares them codon by codon with the healthy reference, and reports for each copy the first changed codon, the number of changed codons and the worst effect (silent, missense or nonsense). A genotype decoder then shows NORMAL, CARRIER or AFFECTED. A five-state Moore controller finds the ATG start codon, a mod-3 counter keeps the reading frame, and a classifier built on a 64-entry genetic-code ROM decides the effect of each change at the protein level instead of the bit level. The design was built in Logisim-evolution, rewritten as synthesizable Verilog, and checked against an independent golden model on every single-base substitution of the 50 codons (450 cases), 10{,}000 random two-copy genotypes and eight clinical-style patient profiles, with zero mismatches. Of the 450 substitutions, 116 (25.8\%) are silent, so a codon-aware detector raises 25.8\% fewer alarms than a bit-wise comparator. While auditing the design we found that stopping at the first premature stop codon in \emph{either} copy hides a later mutation in the other copy; per-copy termination fixes this and changes the verdict in 1.82\% of random two-copy cases. A full run takes $3k+18$ clock cycles when reading ends at codon $k$: 168 cycles normally and 63 when both copies carry the codon-15 stop. Yosys synthesis for an Artix-7 FPGA estimates 92 LUTs and 67 flip-flops for the core.
+\end{abstract}
+
+\begin{IEEEkeywords}
+digital logic design, finite state machine, DNA sequence analysis, point mutation, sickle-cell disease, $\beta$-thalassaemia, Logisim, Verilog, FPGA
+\end{IEEEkeywords}
+
+\section{Introduction}
+Sickle-cell disease (SCD) is one of the most common serious inherited disorders in the world \cite{kato2018}. Its molecular cause was the first ever traced to a single amino-acid change: glutamate to valine at position 6 of the $\beta$-globin chain \cite{ingram1956}, produced by one base change (GAG$\to$GTG) in codon 6 of the HBB gene. India carries a large share of the global burden, and in July 2023 the Government of India launched the National Sickle Cell Anaemia Elimination Mission, which plans to screen about 7 crore people aged 0--40 years in 278 districts of 17 states and to end transmission by 2047 \cite{pib2023}. The same gene also carries the mutations behind $\beta$-thalassaemia, which is common across the subcontinent \cite{varawalla1991,black2010}, and haemoglobin E, which is frequent in the east of the country and in South-East Asia \cite{fucharoen2012}.
+
+Screening at this scale is a counting and comparison problem, and comparison is what digital logic does well. A naive comparator that flags every differing bit, however, gives the wrong answer for biology: the genetic code is redundant, so many base changes do not change the protein at all. A useful detector has to (i) find where the gene begins, (ii) keep the three-base reading frame, (iii) translate both the reference and the patient codon, and (iv) reason about two copies of the gene, because a person who has one changed copy is a carrier while a person with two is affected.
+
+This paper describes such a detector built entirely from standard digital building blocks. Its contributions are:
+\begin{itemize}
+\item a codon-aware datapath and a five-state Moore controller, derived by hand through state tables and K-maps, that classify each codon change as silent, missense or nonsense at the protein level;
+\item a per-copy recorder with its own termination flag, so that a premature stop in one copy does not hide a mutation in the other; we show that the simpler shared-stop design gives the wrong genotype in 1.82\% of random two-copy cases;
+\item an eight-patient demonstration covering the healthy gene, a silent change, sickle-cell trait and disease, $\beta$-thalassaemia trait and major, sickle/$\beta$-thalassaemia and HbE/$\beta$-thalassaemia;
+\item verification of the Logisim circuit and an equivalent Verilog model against an independent software golden model on 10{,}458 cases with zero mismatches, and an FPGA mapping for the Digilent Basys~3 board.
+\end{itemize}
+
+\section{Biological Background}
+\subsection{Codons and the genetic code}
+DNA is written in four bases, A, C, G and T. The coding sequence of a gene is read in non-overlapping triplets called codons, starting at the start codon ATG. Each of the 64 codons maps to one of 20 amino acids or to a stop signal (TAA, TAG, TGA). Because 61 codons share 20 amino acids, many codons are synonyms, and most of this redundancy is in the third base.
+
+\subsection{Classes of point mutation}
+A single-base substitution in a codon has one of three effects. It is \emph{silent} if the new codon codes for the same amino acid, \emph{missense} if it codes for a different amino acid, and \emph{nonsense} if it turns an amino-acid codon into a stop codon, which ends the protein early. The sickle mutation is missense (Glu$\to$Val). A nonsense change near the start of HBB, such as TGG$\to$TAG at codon 15, removes almost the whole $\beta$-chain and gives a $\beta^0$-thalassaemia allele; this allele has been reported in Indian populations including Maharashtra and Gujarat \cite{huisman1997}. HbE is a missense change (GAG$\to$AAG) at codon 26 \cite{fucharoen2012}.
+
+\subsection{Gene, copies and naming}
+We use the HBB coding sequence of NCBI RefSeq NM\_000518.5 \cite{refseq}. Codons are counted in the traditional haemoglobin way, with the codon after ATG as codon 1, so the sickle codon is codon 6. In HGVS notation \cite{hgvs2016}, the sickle change is c.20A$>$T (p.Glu7Val), the codon-15 stop is c.47G$>$A (p.Trp16Ter) and HbE is c.79G$>$A (p.Glu27Lys). Every person has two copies of HBB. One harmful copy makes a carrier (for example sickle-cell trait, HbAS); two harmful copies, the same or different, cause disease (HbSS, $\beta$-thalassaemia major, HbS/$\beta$-thalassaemia, HbE/$\beta$-thalassaemia).
+
+\section{Related Work}
+Clinical screening for haemoglobin disorders uses protein methods such as electrophoresis and HPLC and, for confirmation, DNA tests \cite{kato2018}. Point-of-care tests aim to move screening out of the laboratory: HemoTypeSC, a lateral-flow immunoassay, showed 99.5\% sensitivity and 99.9\% specificity for HbA, HbS and HbC across 587 participants \cite{steele2019}. These tests read the protein, not the gene, and they do not report which codon changed.
+
+On the hardware side, custom logic for DNA analysis is well established. Sotiriades \emph{et al.} mapped BLAST-style sequence comparison onto Virtex-4 FPGAs \cite{sotiriades2006}. Darwin is a genomics co-processor that gives up to 15{,}000$\times$ speed-up on long-read assembly \cite{turakhia2018}, and GenAx accelerates short-read alignment \cite{fujiki2018}. These systems target whole genomes with large memories and dynamic programming. Our aim is the opposite end: a small, explainable, fixed-function circuit for one clinically important gene, built from the components taught in a first digital design course \cite{mano2018}, whose every decision can be traced to a state table, a K-map or a ROM entry. To our knowledge, the protein-level classification and two-copy genotype logic described here are not found in these accelerators, which report alignments rather than clinical classes.
+
+\section{System Design}
+\subsection{Encoding and memories}
+Each base is a 2-bit symbol (A=00, C=01, G=10, T=11), so a codon is 6 bits with the first base in the most significant bits. The stored sequence is a 12-base leader from the HBB 5$'$ untranslated region (CAAACAGACACC), the ATG start codon and codons 1--50, 165 bases in all. The healthy reference is held in a 256$\times$2 ROM. The two patient copies are held in two 2048$\times$2 ROMs addressed by \{PATIENT[2:0], ADDR[7:0]\}, so a 3-bit selector switches between eight stored patients without reloading memory. Amino acids are numbered 0--19 in alphabetical order of their one-letter codes and stop is 31; Met (ATG) is 10.
+
+\begin{figure*}[t]
+\centering
+\resizebox{0.92\textwidth}{!}{\input{blockdiag.tex}}
+\caption{Block diagram. One address counter drives three ROMs; three 6-bit triplet shift registers form codons; the ATG detector and the control FSM with the mod-3 counter fix the reading frame; two classifiers and two recorders evaluate the copies independently; the genotype decoder combines them.}
+\label{fig:block}
+\end{figure*}
+
+\subsection{Datapath}
+Fig.~\ref{fig:block} shows the datapath. An 8-bit address counter steps through the three ROMs together. Each ROM output enters a 6-bit triplet register that shifts in one base per clock, so after every clock the register holds the last three bases. The ATG detector is a 6-bit equality comparator on the reference triplet (0x0E). A 6-bit codon counter $N$ counts codons after ATG.
+
+Each \emph{classifier} looks up the amino acid of the reference codon $r$ and of the patient codon $p$ in two 64$\times$5 genetic-code ROMs, giving $a_r$ and $a_p$. With $ce=(r=p)$, $ae=(a_r=a_p)$, $ps=(a_p=31)$ and $rs=(a_r=31)$, the 2-bit class is
+\begin{equation}
+C_1=\cmp{ce}\,\cmp{ae},\qquad C_0=\cmp{ce}\,(ae+ps\,\cmp{rs}),
+\end{equation}
+which gives 00 no change, 01 silent, 10 missense and 11 nonsense, so that a larger code always means a worse effect.
+
+Each \emph{recorder} stores, for one copy, FIRST (codon number of the first change), COUNT (number of changed codons), WORST (largest class seen) and a 1-bit DONE flag. On a record pulse REC, a change ($C\neq00$) increments COUNT; FIRST loads $N$ only while COUNT$=0$; WORST loads $C$ when $C>\mathrm{WORST}$ (a 2-bit magnitude comparator). Recording is gated by
+\begin{equation}
+\mathrm{RECA}=\mathrm{REC}\cdot\cmp{\mathrm{DONE}},\quad \mathrm{DONE}^{+}=\mathrm{DONE}+\mathrm{RECA}\cdot\mathrm{NS},
+\end{equation}
+where NS is the nonsense flag, so that a copy stops counting at its own first premature stop, just as translation of that copy would stop. The recorder outputs HARM $=\mathrm{WORST}_1$ (missense or nonsense) and TERM $=\mathrm{DONE}+\mathrm{NS}$.
+
+The \emph{genotype decoder} combines the two HARM bits: NORMAL $=\cmp{H_1}\,\cmp{H_2}$, CARRIER $=H_1\oplus H_2$ and AFFECTED $=H_1H_2$, each gated by SHOW so that the lamps light only in the REPORT state.
+
+\subsection{Control unit}
+The controller is a Moore machine with five states (Fig.~\ref{fig:fsm}): IDLE waits for Start ($S$); SEARCH shifts bases until the ATG detector fires ($A$); READ reads codons until the end condition ($E$); STOP\_FOUND latches the result; REPORT holds the display until Reset ($R$). With the binary assignment in Fig.~\ref{fig:fsm}, the three unused codes 101, 110 and 111 were made to go to IDLE, so the machine recovers from any illegal state in one clock. Writing the state table (Table~\ref{tab:fsm}) and minimizing one K-map per D input gives
+\begin{align}
+D_2 &= \mathrm{STOP\_FOUND} + \mathrm{REPORT}\cdot\cmp{R},\\
+D_1 &= \mathrm{SEARCH}\cdot A + \mathrm{READ},\\
+D_0 &= \mathrm{IDLE}\cdot S + \mathrm{SEARCH}\cdot\cmp{A} + \mathrm{READ}\cdot E,
+\end{align}
+where each state name is the decoded 3-input AND of $Q_2Q_1Q_0$. The outputs are CLR $=$ IDLE, SHIFT $=$ SEARCH $+$ READ, CLASSIFY $=$ READ, LATCH $=$ STOP\_FOUND and SHOW $=$ REPORT.
+
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{\input{fsmdiag.tex}}
+\caption{Control FSM (Moore). Unused codes return to IDLE.}
+\label{fig:fsm}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Controller state table (Moore outputs)}
+\label{tab:fsm}
+\small
+\setlength{\tabcolsep}{4pt}\begin{tabular}{@{}lccl@{}}
+\toprule
+Present state & Input & Next state & Active outputs \\
+\midrule
+IDLE (000) & $S=0\,/\,1$ & 000 / 001 & CLR \\
+SEARCH (001) & $A=0\,/\,1$ & 001 / 010 & SHIFT \\
+READ (010) & $E=0\,/\,1$ & 010 / 011 & SHIFT, CLASSIFY \\
+STOP\_FOUND (011) & -- & 100 & LATCH \\
+REPORT (100) & $R=0\,/\,1$ & 100 / 000 & SHOW \\
+101, 110, 111 & -- & 000 & none \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Reading frame and end condition}
+A 2-bit mod-3 counter keeps the frame. LOAD $=$ SEARCH$\cdot$ATG sets it to 01 on the clock that ATG is found; in READ it then counts $01\to10\to00\to01$:
+\begin{equation}
+D_1=\mathrm{READ}\cdot\cmp{Q_1}Q_0,\quad D_0=\mathrm{READ}\cdot\cmp{Q_1}\,\cmp{Q_0}+\mathrm{LOAD}.
+\end{equation}
+The strobe logic derives INC $=\mathrm{READ}\cdot Q_1\cmp{Q_0}$, which advances $N$, and REC $=\mathrm{READ}\cdot\cmp{Q_1}\,\cmp{Q_0}$, which fires once per codon when all three triplet registers hold a complete, aligned codon. Reading ends when the last codon has been recorded or when both copies have terminated:
+\begin{equation}
+E=\mathrm{REC}\cdot\bigl[(N=50)+\mathrm{TERM}_1\cdot\mathrm{TERM}_2\bigr].
+\end{equation}
+
+\subsection{Design iteration: shared versus per-copy stop}
+Our first version used $E=\mathrm{REC}\cdot[(N=50)+\mathrm{NS}_1+\mathrm{NS}_2]$, ending the run at the first premature stop in \emph{either} copy. This is correct for one copy, but wrong for two: if copy~1 has the codon-15 stop and copy~2 has HbE at codon 26, the run ended at codon 15, copy~2 looked normal, and the system reported CARRIER for a patient who has HbE/$\beta$-thalassaemia, a condition that can be as severe as $\beta$-thalassaemia major \cite{fucharoen2012}. The per-copy DONE flag of (2) and the AND in (7) fix this. Section~\ref{sec:results} measures the effect.
+
+\section{Implementation}
+\subsection{Logisim-evolution}
+The circuit was built in Logisim-evolution 3.9.0 \cite{logisim} as one project of 13 circuits: the top level and 12 subcircuits for the blocks of Fig.~\ref{fig:block}. The top level is laid out in labelled regions (controls, DNA memories, codon framing, control, classify and record, decide and display) with a result panel of hex displays and coloured LEDs. Table~\ref{tab:inv} lists the components. The design holds 67 flip-flop bits in total.
+
+\begin{table}[t]
+\centering
+\caption{Logisim component inventory (whole design)}
+\label{tab:inv}
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+Component & Count \\
+\midrule
+AND gates (2-input / 3-input) & 32 / 13 \\
+OR gates (2-input / 3-input) & 12 / 1 \\
+NOT gates & 18 \\
+D flip-flops (FSM 3, mod-3 2) & 5 \\
+Registers 1/2/6/8-bit & 2 / 11 / 5 / 1 \\
+Comparators 2/5/6-bit & 2 / 6 / 6 \\
+Adders 6/8-bit & 3 / 1 \\
+ROMs 2048$\times$2 / 256$\times$2 & 2 / 1 \\
+ROMs 64$\times$5 (code) / 64$\times$8 (display) & 4 / 5 \\
+Hex displays / LEDs & 11 / 18 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Verilog and FPGA}
+Each Logisim block was rewritten as a Verilog module with the same equations, plus a global clock enable so that the design can run at full speed or be stepped slowly on a board. Logisim registers clear asynchronously; the Verilog version clears synchronously in IDLE, which gives the same cycle count because CLR is a state output. A wrapper for the Digilent Basys~3 (Artix-7 XC7A35T) maps the patient selector to three switches, Start and Reset to push buttons, the state, class and genotype to 16 LEDs, and FIRST, COUNT and $N$ to the 4-digit seven-segment display, with a slow mode of four steps per second for live demonstration. Synthesis with Yosys \cite{yosys} (\texttt{synth\_xilinx}) gives the figures in Table~\ref{tab:fpga}. The ROMs are folded into LUT logic because their contents are constants, so the numbers depend on the stored sequences. Place-and-route and timing analysis in Vivado were not run.
+
+\begin{table}[t]
+\centering
+\caption{Artix-7 resources estimated by Yosys}
+\label{tab:fpga}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Module & LUTs & Flip-flops & CARRY4 \\
+\midrule
+Detector core & 92 & 67 & 8 \\
+Basys~3 top (with display) & 226 & 113 & 22 \\
+XC7A35T capacity \cite{ds180} & 20{,}800 & 41{,}600 & -- \\
+Top, share of device & 1.09\% & 0.27\% & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Verification}
+The circuit file is checked by a separate program that parses the Logisim XML, builds a netlist of every component and simulates it clock by clock. Its expected answers come from an independent golden model in Python that translates both sequences with a standard codon table and applies the biological rules directly, without any of the circuit's equations. Table~\ref{tab:tests} summarises the tests. The Verilog model was driven by Icarus Verilog testbenches \cite{iverilog} with vectors generated by the same golden model; it also checks that Reset returns every output to zero and the FSM to IDLE.
+
+\begin{table}[t]
+\centering
+\caption{Verification summary (all passed, zero mismatches)}
+\label{tab:tests}
+\small
+\begin{tabular}{@{}p{0.78\columnwidth}r@{}}
+\toprule
+Test & Cases \\
+\midrule
+FSM: every state $\times$ every input combination & 128 \\
+Classifier: every reference $\times$ patient codon & 4{,}096 \\
+Mod-3 counter sequence after LOAD & 6 \\
+Eight patient profiles (Logisim and Verilog) & 8 \\
+Every single-base substitution, codons 1--50 & 450 \\
+Random two-copy genotypes, Logisim model & 5{,}000 \\
+Verilog regression (8 + 450 + 10{,}000 random) & 10{,}458 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results}\label{sec:results}
+\subsection{Patient profiles}
+Table~\ref{tab:patients} shows the result panel for the eight stored patients. Every verdict matches the expected genotype. Patient~1 shows why codon awareness matters: its gene differs from the reference, but the change is silent, so the system reports NORMAL. Patient~7 is the HbE/$\beta$-thalassaemia case that the first design misreported.
+
+\begin{table*}[t]
+\centering
+\caption{Result panel for the eight stored patients. Each copy shows first changed codon / number of changed codons / worst class.}
+\label{tab:patients}
+\small
+\begin{tabular}{@{}clllllr@{}}
+\toprule
+Sel & Profile & Copy 1 & Copy 2 & Verdict & Reading ends & Clocks \\
+\midrule
+0 & Healthy (HbAA) & -- / 0 / none & -- / 0 / none & NORMAL & codon 50 & 168 \\
+1 & Silent change, codon 6 GAG$\to$GAA & 6 / 1 / silent & -- / 0 / none & NORMAL & codon 50 & 168 \\
+2 & Sickle-cell trait (HbAS) & 6 / 1 / missense & -- / 0 / none & CARRIER & codon 50 & 168 \\
+3 & Sickle-cell disease (HbSS) & 6 / 1 / missense & 6 / 1 / missense & AFFECTED & codon 50 & 168 \\
+4 & $\beta^0$-thalassaemia trait, codon 15 TGG$\to$TAG & 15 / 1 / nonsense & -- / 0 / none & CARRIER & codon 50 & 168 \\
+5 & $\beta^0$-thalassaemia major & 15 / 1 / nonsense & 15 / 1 / nonsense & AFFECTED & codon 15 & 63 \\
+6 & Sickle/$\beta^0$-thalassaemia & 6 / 1 / missense & 15 / 1 / nonsense & AFFECTED & codon 50 & 168 \\
+7 & HbE/$\beta^0$-thalassaemia & 15 / 1 / nonsense & 26 / 1 / missense & AFFECTED & codon 50 & 168 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Timing}
+Fig.~\ref{fig:timing} shows a simulated trace for patient~2. The ATG start codon is recognised at cycle 16, after the 12-base leader and the three start bases have been shifted in, and from then on REC pulses once every three clocks. Codon $k$ is recorded at cycle $3k+16$; codon 6, which carries the sickle change, is recorded at cycle 34, where CLASS1 shows missense and COUNT1 becomes 1. The run reaches REPORT after
+\begin{equation}
+T(k)=3k+18 \text{ clock cycles,}
+\end{equation}
+where $k$ is the codon at which reading ends (Fig.~\ref{fig:latency}). A full read takes 168 cycles; when both copies carry the codon-15 stop the controller stops at $k=15$ and reports after 63 cycles, 62.5\% fewer.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figs/timing.pdf}
+\caption{Simulated timing for patient 2 (sickle-cell trait), cycles 0--41. ATG is found at cycle 16; REC then fires once per codon; codon 6 is classified missense at cycle 34.}
+\label{fig:timing}
+\end{figure*}
+
+\subsection{Mutation classes}
+For all 450 possible single-base substitutions in codons 1--50, the detector reports 116 silent (25.8\%), 320 missense (71.1\%) and 14 nonsense (3.1\%) changes, in agreement with the golden model. A bit-wise comparator would raise an alarm for all 450; the codon-aware design suppresses the 116 silent ones, 25.8\% fewer false alarms. Fig.~\ref{fig:classes} shows that the redundancy sits almost entirely in the third base: 108 of the 150 third-base changes are silent, against 8 for the first base and none for the second. The 14 nonsense sites are at codons 6, 7, 8, 15 (two), 17, 22, 26, 35 (two), 37 (two), 39 and 43; codon 39 CAG$\to$TAG is itself a known $\beta^0$ allele \cite{huisman1997}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/classes.pdf}
+\caption{Class of all 450 single-base substitutions in codons 1--50, by position of the changed base within the codon.}
+\label{fig:classes}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/latency.pdf}
+\caption{Clock cycles from Start to REPORT against the codon $k$ at which reading ends: $T(k)=3k+18$.}
+\label{fig:latency}
+\end{figure}
+
+\subsection{Effect of per-copy termination}
+We compared the shared-stop rule of the first version with the per-copy rule on 100{,}000 random two-copy genotypes (each copy carrying zero to three random single-base changes). The shared-stop rule reported CARRIER instead of AFFECTED in 1{,}816 cases (1.82\%), every one a patient with a premature stop in one copy and a harmful change after that codon in the other. The per-copy rule makes no such error. The price is time: because reading now continues until both copies have stopped, the mean run length rises from 162.76 to 167.94 cycles (+3.2\%), and a carrier of the codon-15 stop now takes the full 168 cycles; only a patient with a stop in both copies finishes early. We consider a 3\% longer run a good trade for a correct genotype.
+
+\subsection{Comparison}
+Table~\ref{tab:compare} places the design against the alternatives discussed in Section~III. The comparison is qualitative because the systems answer different questions.
+
+\begin{table}[t]
+\centering
+\caption{Qualitative comparison}
+\label{tab:compare}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.3\columnwidth}>{\raggedright\arraybackslash}p{0.17\columnwidth}>{\raggedright\arraybackslash}p{0.22\columnwidth}>{\raggedright\arraybackslash}p{0.17\columnwidth}@{}}
+\toprule
+Approach & Reads & Reports codon & Hardware \\
+\midrule
+Bit-wise comparator & DNA bits & position, no class & tiny \\
+HemoTypeSC \cite{steele2019} & protein & no & test strip \\
+Darwin, GenAx \cite{turakhia2018,fujiki2018} & whole reads & alignment & large ASIC \\
+This work & DNA codons & codon and class & 92 LUTs \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion and Limitations}
+The design is deliberately small, and its limits should be stated plainly.
+\begin{itemize}
+\item \textbf{Substitutions only.} The classifier assumes the reading frame is intact. Insertions and deletions, such as the codon 41/42 four-base deletion, and the common Indian splice-site mutation IVS1-5 (G$\to$C) and the 619-bp deletion \cite{varawalla1991,black2010}, lie outside this model. A real screening panel would need them.
+\item \textbf{Fixed window.} The system reads the first ATG after a fixed leader and the first 50 codons, which covers the sickle, codon-15 and HbE sites but not the whole 146-codon gene. The memories and the counter are easy to widen.
+\item \textbf{Missense is not always harmful.} Many missense changes are benign. The genotype decoder treats every missense or nonsense change as harmful, which is right for the profiles in Table~\ref{tab:patients} but would need a table of known variants in practice.
+\item \textbf{Two separated copies.} The two ROMs hold the two copies separately. A real sample gives both copies mixed together, so a front end would have to separate (phase) them.
+\item \textbf{Not a diagnostic device.} The data are curated sequences, not patient samples, and the system has not been validated clinically.
+\item \textbf{Hardware evidence.} Logisim is a functional simulator, and the FPGA numbers are synthesis estimates; the design has not yet been placed, routed and run on a board.
+\end{itemize}
+
+\section{Conclusion and Future Work}
+We have shown that standard digital building blocks, a five-state controller, a mod-3 counter, triplet shift registers, comparators and a genetic-code ROM, are enough to classify point mutations in HBB at the protein level and to report a two-copy genotype. The design reads 50 codons in 168 cycles, uses 92 LUTs and 67 flip-flops on an Artix-7, and agrees with an independent golden model on every case tested. Auditing the two-copy logic exposed a subtle error in the obvious design, and per-copy termination removed it. Future work is to run the Verilog on the Basys~3 board, add a table of known benign variants, extend the window to the full gene, and add frame-shift detection by comparing the reference and patient streams with a small alignment window.
+
+\section*{Acknowledgment}
+The authors thank the faculty of the ADLD course, Department of Computer Science and Engineering, RV College of Engineering, for their guidance.
+
+\begin{thebibliography}{99}
+\bibitem{kato2018} G.~J. Kato, F.~B. Piel \emph{et al.}, ``Sickle cell disease,'' \emph{Nature Reviews Disease Primers}, vol.~4, art.~18010, 2018, doi:10.1038/nrdp.2018.10.
+\bibitem{ingram1956} V.~M. Ingram, ``A specific chemical difference between the globins of normal human and sickle-cell anaemia haemoglobin,'' \emph{Nature}, vol.~178, no.~4537, pp.~792--794, 1956, doi:10.1038/178792a0.
+\bibitem{pib2023} Press Information Bureau, Government of India, ``PM launches National Sickle Cell Anaemia Elimination Mission,'' 1 July 2023. [Online]. Available: https://pib.gov.in/PressReleasePage.aspx?PRID=1936735
+\bibitem{varawalla1991} N.~Y. Varawalla, J.~M. Old, R.~Sarkar, R.~Venkatesan, and D.~J. Weatherall, ``The spectrum of $\beta$-thalassaemia mutations on the Indian subcontinent: the basis for prenatal diagnosis,'' \emph{British Journal of Haematology}, vol.~78, pp.~242--247, 1991.
+\bibitem{black2010} M.~L. Black, S.~Sinha, S.~Agarwal, R.~Colah, R.~Das, M.~Bellgard, and A.~H. Bittles, ``A descriptive profile of $\beta$-thalassaemia mutations in India, Pakistan and Sri Lanka,'' \emph{Journal of Community Genetics}, vol.~1, no.~3, pp.~149--157, 2010, doi:10.1007/s12687-010-0026-9.
+\bibitem{fucharoen2012} S.~Fucharoen and D.~J. Weatherall, ``The hemoglobin E thalassemias,'' \emph{Cold Spring Harbor Perspectives in Medicine}, vol.~2, no.~8, a011734, 2012, doi:10.1101/cshperspect.a011734.
+\bibitem{huisman1997} T.~H.~J. Huisman, M.~F.~H. Carver, and E.~Baysal, \emph{A Syllabus of Thalassemia Mutations}. Augusta, GA: The Sickle Cell Anemia Foundation, 1997. [Online]. Available: https://globin.bx.psu.edu
+\bibitem{refseq} National Center for Biotechnology Information, ``Homo sapiens hemoglobin subunit beta (HBB), mRNA,'' RefSeq NM\_000518.5. [Online]. Available: https://www.ncbi.nlm.nih.gov/nuccore/NM\_000518.5
+\bibitem{hgvs2016} J.~T. den Dunnen \emph{et al.}, ``HGVS recommendations for the description of sequence variants: 2016 update,'' \emph{Human Mutation}, vol.~37, no.~6, pp.~564--569, 2016, doi:10.1002/humu.22981.
+\bibitem{steele2019} C.~Steele, A.~Sinski, J.~Asibey \emph{et al.}, ``Point-of-care screening for sickle cell disease in low-resource settings: A multi-center evaluation of HemoTypeSC, a novel rapid test,'' \emph{American Journal of Hematology}, vol.~94, no.~1, pp.~39--45, 2019, doi:10.1002/ajh.25305.
+\bibitem{sotiriades2006} E.~Sotiriades, C.~Kozanitis, and A.~Dollas, ``FPGA based architecture for DNA sequence comparison and database search,'' in \emph{Proc. 20th IEEE Int. Parallel \& Distributed Processing Symp. (IPDPS), Reconfigurable Architectures Workshop}, 2006.
+\bibitem{turakhia2018} Y.~Turakhia, G.~Bejerano, and W.~J. Dally, ``Darwin: A genomics co-processor provides up to 15,000X acceleration on long read assembly,'' in \emph{Proc. ASPLOS}, 2018, pp.~199--213, doi:10.1145/3173162.3173193.
+\bibitem{fujiki2018} D.~Fujiki, A.~Subramaniyan, T.~Zhang, Y.~Zeng, R.~Das, D.~Blaauw, and S.~Narayanasamy, ``GenAx: A genome sequencing accelerator,'' in \emph{Proc. ISCA}, 2018, doi:10.1109/ISCA.2018.00017.
+\bibitem{mano2018} M.~M. Mano and M.~D. Ciletti, \emph{Digital Design}, 6th~ed. Pearson, 2018.
+\bibitem{logisim} Logisim-evolution contributors, ``Logisim-evolution: digital logic design tool and simulator,'' version 3.9.0. [Online]. Available: https://github.com/logisim-evolution/logisim-evolution
+\bibitem{yosys} C.~Wolf \emph{et al.}, ``Yosys Open SYnthesis Suite.'' [Online]. Available: https://github.com/YosysHQ/yosys
+\bibitem{iverilog} S.~Williams, ``Icarus Verilog.'' [Online]. Available: https://github.com/steveicarus/iverilog
+\bibitem{ds180} AMD Xilinx, ``7 Series FPGAs Data Sheet: Overview,'' DS180, v2.6.1, Sept. 2020.
+\end{thebibliography}
+
+\end{document}

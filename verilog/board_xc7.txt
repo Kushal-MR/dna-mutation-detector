@@ -1,0 +1,28 @@
+
+4. Printing statistics.
+
+=== basys3_top ===
+
+   Number of wires:                415
+   Number of wire bits:           1335
+   Number of public wires:         212
+   Number of public wire bits:     626
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                433
+     BUFG                            1
+     CARRY4                         22
+     FDRE                          113
+     IBUF                           19
+     INV                            10
+     LUT1                            3
+     LUT2                           32
+     LUT3                           26
+     LUT4                           86
+     LUT5                           28
+     LUT6                           51
+     MUXF7                          10
+     MUXF8                           4
+     OBUF                           28
+

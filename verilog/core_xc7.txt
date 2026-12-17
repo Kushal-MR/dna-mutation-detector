@@ -1,0 +1,26 @@
+
+3. Printing statistics.
+
+=== dna_detector ===
+
+   Number of wires:                265
+   Number of wire bits:            710
+   Number of public wires:         195
+   Number of public wire bits:     449
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                227
+     BUFG                            1
+     CARRY4                          8
+     FDRE                           67
+     IBUF                            7
+     INV                             4
+     LUT2                           14
+     LUT3                           19
+     LUT4                            6
+     LUT5                           14
+     LUT6                           39
+     MUXF7                           5
+     OBUF                           43
+

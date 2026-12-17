@@ -1,0 +1,114 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{times}
+\usepackage[margin=1.8cm,top=1.6cm,bottom=1.8cm]{geometry}
+\usepackage{amsmath,amssymb,graphicx,booktabs,array,xcolor,enumitem,tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usepackage[hidelinks]{hyperref}
+\setlist{itemsep=1pt,topsep=3pt}
+\newcommand{\cmp}{\overline}
+\pagestyle{plain}
+\begin{document}
+\begin{center}
+{\large\textbf{ADLD Lab Experiential Learning (EL): Abstract}}\\[6pt]
+{\LARGE\textbf{Design and Implementation of a Digital Logic-Based\\[2pt] DNA Mutation Detector for Sickle Cell Disease}}\\[8pt]
+\begin{tabular}{lll}
+Lakkuru Ramteja & Kushal M R & Manas Saxena\\
+1RV25CS093 & 1RV25CS091 & 1RV25CS096
+\end{tabular}\\[4pt]
+Department of Computer Science and Engineering, RV College of Engineering, Bengaluru\\[2pt]
+Domain: Digital system design (Logisim-evolution), with optional FPGA deployment
+\end{center}
+\vspace{-4pt}\noindent\rule{\textwidth}{0.4pt}
+
+\section*{1. Summary}
+Sickle-cell disease and $\beta$-thalassaemia are caused by small changes in one gene, HBB, and India's National Sickle Cell Anaemia Elimination Mission (launched July 2023) aims to screen about 7 crore people aged 0--40 years. We design a synchronous digital system, built only from gates, flip-flops, counters, comparators and ROMs, that reads the first 50 codons of a patient's two copies of HBB, compares them codon by codon with the healthy gene, and reports for each copy the first changed codon, the number of changed codons and whether the change is \textbf{silent}, \textbf{missense} or \textbf{nonsense}. It then shows the person's status: \textbf{NORMAL}, \textbf{CARRIER} or \textbf{AFFECTED}. Unlike a bit-wise comparator, it judges each change at the protein level using the genetic code.
+
+\section*{2. Block diagram}
+\begin{center}
+\resizebox{\textwidth}{!}{\input{blockdiag.tex}}
+\end{center}
+\noindent\small One 8-bit address counter reads three ROMs together (the healthy reference and the patient's two copies). Three 6-bit triplet shift registers hold the latest codon of each sequence. The control FSM and the ATG detector find the start of the gene, the mod-3 counter keeps the three-base reading frame, two classifiers judge each codon, two recorders store the results, and the genotype decoder lights the verdict.\normalsize
+
+\section*{3. Components used}
+\begin{center}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.33\textwidth}>{\raggedright\arraybackslash}p{0.13\textwidth}>{\raggedright\arraybackslash}p{0.46\textwidth}@{}}
+\toprule
+Component & Count & Used for \\
+\midrule
+D flip-flops & 5 & control FSM state (3) and mod-3 counter (2) \\
+Registers (1, 2, 6, 8-bit) & 19 & triplet shift registers, address and codon counters, recorders \\
+ROMs 2048$\times$2 and 256$\times$2 & 3 & patients' two gene copies (8 patients) and healthy gene \\
+ROMs 64$\times$5 & 4 & genetic code: codon $\to$ amino acid \\
+ROMs 64$\times$8 & 5 & binary to two decimal digits for the display \\
+Comparators (2, 5, 6-bit) & 14 & ATG, codon and amino-acid equality, stop codon, $N=50$, worst class \\
+Adders (6, 8-bit) & 4 & address counter, codon counter, change counters \\
+AND / OR / NOT gates & 45 / 13 / 18 & next-state, output, strobe and decision logic \\
+Hex displays, LEDs, buttons, clock & 11, 18, 2, 1 & result panel, Start and Reset \\
+\bottomrule
+\end{tabular}
+\end{center}
+In total the design holds 67 flip-flop bits. \emph{Optional FPGA:} Digilent Basys~3 (Artix-7 XC7A35T): 3 switches select the patient, buttons give Start and Reset, 16 LEDs and the 4-digit display show the result.
+
+\section*{4. Tools used}
+\begin{itemize}
+\item \textbf{Logisim-evolution 3.9.0}: schematic design and simulation of the complete circuit (13 circuits).
+\item \textbf{Verilog HDL} with \textbf{Icarus Verilog}: an equivalent RTL model and self-checking testbenches.
+\item \textbf{Yosys}: synthesis estimate for the Artix-7 FPGA; \textbf{Vivado} for the optional board build.
+\item \textbf{Python}: an independent reference model that produces the expected answers for testing.
+\item \textbf{NCBI RefSeq NM\_000518.5}: the real HBB gene sequence used in the ROMs.
+\end{itemize}
+
+\section*{5. Working}
+\textbf{Encoding.} Each DNA base is 2 bits (A=00, C=01, G=10, T=11), so one codon is 6 bits. The ROMs store a 12-base leader, the ATG start codon and codons 1--50 of HBB (165 bases).
+
+\noindent\textbf{Control FSM.} A five-state Moore machine (IDLE 000, SEARCH 001, READ 010, STOP\_FOUND 011, REPORT 100) was designed by hand: state diagram, state table, one K-map per D input. Unused states return to IDLE.
+\begin{gather*}
+D_2=\mathrm{STOP\_FOUND}+\mathrm{REPORT}\cdot\cmp{R},\qquad
+D_1=\mathrm{SEARCH}\cdot A+\mathrm{READ},\\
+D_0=\mathrm{IDLE}\cdot S+\mathrm{SEARCH}\cdot\cmp{A}+\mathrm{READ}\cdot E
+\end{gather*}
+\begin{center}
+\resizebox{0.52\textwidth}{!}{\input{fsmdiag.tex}}
+\end{center}
+
+\newpage\noindent\textbf{Step by step.}
+\begin{enumerate}
+\item \textbf{IDLE:} all registers clear. The user sets the 3-bit patient number (0--7) and presses Start.
+\item \textbf{SEARCH:} bases shift in one per clock until the reference triplet equals ATG (detected at clock 16).
+\item \textbf{READ:} the mod-3 counter counts the three bases of each codon. Once per codon (REC pulse) each classifier looks up the amino acid of the healthy and the patient codon in a genetic-code ROM and outputs 00 no change, 01 silent, 10 missense or 11 nonsense.
+\item Each \textbf{recorder} keeps FIRST (first changed codon), COUNT (number of changes) and WORST (worst class). A copy stops recording at its own first premature stop codon, as the cell would stop making protein there.
+\item \textbf{STOP\_FOUND} is entered at codon 50, or earlier if both copies have stopped. The result is latched.
+\item \textbf{REPORT:} the panel shows the patient number, the codon reached, each copy's results and the verdict: no harmful copy $=$ NORMAL, one $=$ CARRIER, two $=$ AFFECTED. Reset returns to IDLE.
+\end{enumerate}
+A complete run takes $3k+18$ clock cycles when reading ends at codon $k$: 168 cycles normally, 63 when both copies stop at codon 15.
+
+\noindent\textbf{Patients stored for the demonstration.}
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}cll@{}}
+\toprule
+No. & Patient & Expected result \\
+\midrule
+0 & Healthy & NORMAL \\
+1 & Silent change GAG$\to$GAA at codon 6, one copy & NORMAL (change found but harmless) \\
+2 & Sickle-cell trait: GAG$\to$GTG at codon 6, one copy & CARRIER \\
+3 & Sickle-cell disease: GTG in both copies & AFFECTED \\
+4 & $\beta$-thalassaemia trait: TGG$\to$TAG (stop) at codon 15, one copy & CARRIER \\
+5 & $\beta$-thalassaemia major: stop at codon 15 in both copies & AFFECTED (ends early, 63 clocks) \\
+6 & Sickle/$\beta$-thalassaemia: HbS in copy 1, codon-15 stop in copy 2 & AFFECTED \\
+7 & HbE/$\beta$-thalassaemia: codon-15 stop in copy 1, HbE (codon 26) in copy 2 & AFFECTED \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section*{6. Outcomes expected}
+\begin{itemize}
+\item A working Logisim circuit that gives the correct verdict for all eight patients, demonstrated live with Start, Reset and a patient selector.
+\item Correct classification of every possible single-base change in the 50 codons: of 450 changes, 116 are silent (25.8\%), 320 missense (71.1\%) and 14 nonsense (3.1\%). A bit-wise comparator would flag all 450; this design gives 25.8\% fewer false alarms.
+\item Verification against an independent reference model: FSM (128 cases), classifier (all 4{,}096 codon pairs), 450 single changes and 10{,}000 random two-copy patients, with zero mismatches.
+\item An FPGA-ready Verilog version that uses about 1\% of the Basys~3 chip (226 LUTs, 113 flip-flops, synthesis estimate).
+\item A research-style report and poster explaining the design, results and limitations (substitutions only; not a medical device).
+\end{itemize}
+\end{document}

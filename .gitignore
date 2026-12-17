@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+checker/patients.json
+
+# Verilog simulation outputs (regenerate with gen_vectors.py / iverilog)
+*.vvp
+*.vcd
+verilog/vectors*.txt
+
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fdb_latexmk
+*.fls
+
+# Logisim autosave / OS junk
+*.circ.bak
+.DS_Store
+Thumbs.db

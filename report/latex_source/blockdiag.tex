@@ -1,0 +1,49 @@
+% System block diagram (shared by paper, abstract and poster)
+\begin{tikzpicture}[x=1.3cm, y=1cm, font=\sffamily\footnotesize, >=Stealth,
+  blk/.style={draw, rounded corners=2pt, align=center, minimum height=9mm, minimum width=19mm, inner sep=2pt, fill=#1},
+  blk/.default=blue!6,
+  lab/.style={font=\sffamily\scriptsize, inner sep=1.5pt}]
+% control row
+\node[blk=gray!12] (ac)  at (0,2.4) {Address\\counter (8 b)};
+\node[blk=green!10] (atg) at (3,2.4) {ATG\\detector};
+\node[blk=green!10] (fsm) at (6,2.4) {Control FSM\\(5 states)};
+\node[blk=green!10] (m3)  at (9,2.4) {Mod-3 counter\\+ strobe logic};
+\node[blk=green!10] (n)   at (12,2.4) {Codon\\counter $N$};
+% memories
+\node[blk=gray!12] (ref) at (0,0)    {Reference ROM\\256$\times$2};
+\node[blk=gray!12] (c1)  at (0,-1.6) {Copy 1 ROM\\2048$\times$2};
+\node[blk=gray!12] (c2)  at (0,-3.2) {Copy 2 ROM\\2048$\times$2};
+\node[draw, dashed, rounded corners, fit=(ref)(c2), inner sep=4pt] (mem) {};
+\node[blk] (tr) at (3,0)    {Triplet reg\\REF (6 b)};
+\node[blk] (t1) at (3,-1.6) {Triplet reg\\copy 1 (6 b)};
+\node[blk] (t2) at (3,-3.2) {Triplet reg\\copy 2 (6 b)};
+\node[blk=orange!12] (k1) at (6,-1.6) {Classifier 1\\(code ROMs)};
+\node[blk=orange!12] (k2) at (6,-3.2) {Classifier 2\\(code ROMs)};
+\node[blk=orange!12] (r1) at (9,-1.6) {Recorder 1\\{\scriptsize FIRST COUNT WORST}};
+\node[blk=orange!12] (r2) at (9,-3.2) {Recorder 2\\{\scriptsize FIRST COUNT WORST}};
+\node[blk=red!10] (g) at (12,-1.6) {Genotype\\decoder};
+\node[blk=yellow!20] (d) at (12,-3.2) {Displays\\and LEDs};
+% wires
+\draw[->] (ref) -- (tr); \draw[->] (c1) -- (t1); \draw[->] (c2) -- (t2);
+\draw[->] (ac) -- node[lab, right]{ADDR} (mem.north -| ac);
+\draw[<-] (mem.west |- c2.north) -- ++(-0.6,0) node[lab, left]{PATIENT};
+\draw[->] (tr) -- node[lab, right]{REF codon} (atg);
+\draw[->] (atg) -- node[lab, above]{ATG} (fsm);
+\draw[->] (fsm) -- node[lab, above]{READ, LOAD} (m3);
+\draw[->] (m3) -- node[lab, above]{INC} (n);
+\draw[->] (fsm.north) -- ++(0,0.45) -| node[lab, above, pos=0.25]{SHIFT, CLR} (ac.north);
+\coordinate (bx) at ($(tr.east)+(0.55,0)$);
+\draw[->] (tr.east) -- (bx) |- ([yshift=1.5mm]k2.west);
+\draw[->] (bx) |- ([yshift=1.5mm]k1.west);
+\fill (bx |- k1.west) ++(0,1.5mm) circle (1.4pt);
+\draw[->] ([yshift=-1.5mm]t1.east) -- ([yshift=-1.5mm]k1.west);
+\draw[->] ([yshift=-1.5mm]t2.east) -- ([yshift=-1.5mm]k2.west);
+\draw[->] (k1) -- node[lab, above]{class} (r1);
+\draw[->] (k2) -- node[lab, above]{class} (r2);
+\draw[->] (m3.south) -- node[lab, right, pos=0.55, align=left]{REC\\(both)} (r1.north);
+\draw[->] ([xshift=7mm]n.south west) |- ++(0,-0.9) -| node[lab, above, pos=0.25]{$N$} ([xshift=-4mm]r1.north east);
+\draw[->, densely dotted, thick] ([xshift=4mm]r1.north west) -- node[lab, left]{TERM$_{1,2}$} ([xshift=4mm]m3.south west);
+\draw[->] (r1) -- node[lab, above]{HARM$_1$} ([yshift=0mm]g.west);
+\draw[->] (r2.east) -- node[lab, above, pos=0.45]{HARM$_2$} ++(0.8,0) |- ([yshift=-2.5mm]g.west);
+\draw[->] (g) -- node[lab, right]{SHOW} (d);
+\end{tikzpicture}

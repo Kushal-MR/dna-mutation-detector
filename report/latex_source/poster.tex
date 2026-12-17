@@ -1,0 +1,169 @@
+\documentclass[17pt, a1paper, portrait, margin=0mm, innermargin=12mm, blockverticalspace=7mm, colspace=12mm, subcolspace=8mm]{tikzposter}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{amsmath,amssymb,booktabs,array,graphicx,xcolor}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\newcommand{\cmp}{\overline}
+\definecolor{navy}{HTML}{14365D}
+\definecolor{accent}{HTML}{C0392B}
+\definecolor{soft}{HTML}{EEF3F9}
+\definecolor{gold}{HTML}{E08A00}
+\definecolorstyle{dna}{
+  \definecolor{colorOne}{named}{navy}
+  \definecolor{colorTwo}{named}{accent}
+  \definecolor{colorThree}{named}{soft}
+}{
+  \colorlet{backgroundcolor}{white}
+  \colorlet{framecolor}{navy}
+  \colorlet{titlefgcolor}{white}
+  \colorlet{titlebgcolor}{navy}
+  \colorlet{blocktitlebgcolor}{navy}
+  \colorlet{blocktitlefgcolor}{white}
+  \colorlet{blockbodybgcolor}{white}
+  \colorlet{blockbodyfgcolor}{black}
+  \colorlet{innerblocktitlebgcolor}{soft}
+  \colorlet{innerblocktitlefgcolor}{navy}
+  \colorlet{innerblockbodybgcolor}{soft}
+  \colorlet{innerblockbodyfgcolor}{black}
+  \colorlet{notefgcolor}{black}
+  \colorlet{notebgcolor}{soft}
+  \colorlet{notefrcolor}{navy}
+}
+\usetheme{Default}
+\usecolorstyle{dna}
+\useblockstyle[roundedcorners=6, linewidth=0.25cm, titleinnersep=6mm, bodyinnersep=6.5mm]{Default}
+\settitle{%
+  \centering\vbox{%
+  {\color{white}\fontsize{58}{68}\selectfont\bfseries A Codon-Aware Digital Logic Detector\\[6mm] for Sickle-Cell and $\beta$-Thalassaemia Mutations\par}
+  \vspace{10mm}
+  {\color{white}\Large Lakkuru Ramteja (1RV25CS093) \quad$\cdot$\quad Kushal M R (1RV25CS091) \quad$\cdot$\quad Manas Saxena (1RV25CS096)\par}
+  \vspace{4mm}
+  {\color{white!85!navy}\large Department of Computer Science and Engineering, RV College of Engineering, Bengaluru \quad$|$\quad ADLD Lab Experiential Learning\par}}}
+\usetitlestyle[width=\paperwidth, roundedcorners=0, linewidth=0pt, innersep=16mm, titletotopverticalspace=0mm, titletoblockverticalspace=12mm]{Default}
+
+\newcommand{\bignum}[2]{\begin{minipage}[t]{0.23\linewidth}\centering{\fontsize{48}{52}\selectfont\bfseries\color{accent}#1}\\[3mm]{\normalsize #2}\end{minipage}}
+
+\tikzposterlatexaffectionproofoff
+\begin{document}
+\maketitle
+
+\begin{columns}
+\column{0.5}
+
+\block{Why this problem}{
+Sickle-cell disease comes from \textbf{one changed letter} in the HBB gene: codon 6 changes from \texttt{GAG} to \texttt{GTG}, and glutamate becomes valine in $\beta$-globin. In July 2023 India launched the \textbf{National Sickle Cell Anaemia Elimination Mission} to screen about \textbf{7 crore people} aged 0--40 in 278 districts. The same gene carries $\beta$-thalassaemia and HbE mutations.
+
+\vspace{6mm}
+\innerblock{Key idea: judge the protein, not the bits}{
+\begin{tabular}{@{}lll@{}}
+\texttt{GAG}$\to$\texttt{GAA} (Glu$\to$Glu) & bit comparator: \textcolor{accent}{\textbf{alarm}} & ours: \textbf{silent} \\
+\texttt{GAG}$\to$\texttt{GTG} (Glu$\to$Val) & bit comparator: \textcolor{accent}{\textbf{alarm}} & ours: \textbf{missense} \\
+\texttt{TGG}$\to$\texttt{TAG} (Trp$\to$STOP) & bit comparator: \textcolor{accent}{\textbf{alarm}} & ours: \textbf{nonsense} \\
+\end{tabular}
+
+\vspace{4mm}
+The detector reads \textbf{both copies} of the gene, so it can tell a \textbf{carrier} (one harmful copy) from an \textbf{affected} person (two).}
+}
+
+\block{System architecture}{
+\begin{center}
+\includegraphics[width=\linewidth]{bd_sa.pdf}
+\end{center}
+Bases are 2 bits (A=00 C=01 G=10 T=11), so a codon is 6 bits. Three ROMs hold the healthy HBB gene (NCBI NM\_000518.5) and the patient's two copies for 8 stored patients. Each classifier looks up both codons in a 64-entry genetic-code ROM:
+\[
+C_1=\cmp{ce}\,\cmp{ae},\qquad C_0=\cmp{ce}\,(ae+ps\,\cmp{rs})
+\]
+giving 00 none, 01 silent, 10 missense, 11 nonsense. Each recorder keeps FIRST, COUNT and WORST, and stops at its own copy's first STOP codon.
+}
+
+\block{Control unit, designed by hand}{
+\begin{minipage}[c]{0.5\linewidth}
+\includegraphics[width=\linewidth]{fsm_sa.pdf}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.47\linewidth}
+State table $\to$ K-maps $\to$
+\begin{align*}
+D_2 &= \mathrm{STOP\_FOUND} + \mathrm{REPORT}\,\cmp{R}\\
+D_1 &= \mathrm{SEARCH}\,A + \mathrm{READ}\\
+D_0 &= \mathrm{IDLE}\,S + \mathrm{SEARCH}\,\cmp{A}\\
+    &\quad + \mathrm{READ}\,E
+\end{align*}
+Unused states 101--111 go to IDLE.
+\end{minipage}
+
+\vspace{5mm}
+A mod-3 counter keeps the reading frame ($01\to10\to00$). REC fires once per codon; reading ends when
+$E=\mathrm{REC}\cdot\bigl[(N=50)+\mathrm{TERM}_1\,\mathrm{TERM}_2\bigr]$.
+}
+
+\block{Built, checked and demonstrated}{
+\begin{minipage}[t]{0.42\linewidth}
+\textbf{Logisim-evolution 3.9.0:} 13 circuits, 67 flip-flop bits, labelled result panel, 3-bit patient selector.\\[3mm]
+\textbf{Verilog + Icarus:} same equations, self-checking testbenches.\\[3mm]
+\textbf{Basys 3 FPGA:} 226 LUTs, 113 flip-flops, about \textbf{1\%} of the chip (Yosys estimate).\\[3mm]
+\textbf{Python golden model} gives every expected answer independently.
+\end{minipage}\hfill
+\begin{minipage}[t]{0.55\linewidth}
+\vspace{0pt}\includegraphics[width=\linewidth]{panel_sa.pdf}\\[1mm]
+{\footnotesize Result panel after a run for patient 7 (drawing): copy 1 stops at codon 15, copy 2 has HbE at codon 26, verdict AFFECTED.}
+\end{minipage}
+}
+
+\column{0.5}
+
+\block{One run, clock by clock (patient 2: sickle-cell trait)}{
+\begin{tikzfigure}
+\includegraphics[width=\linewidth]{figs/timing.pdf}
+\end{tikzfigure}
+ATG is found at clock 16; codon $k$ is checked at clock $3k+16$. Codon 6 is classified \textbf{missense} at clock 34. A run takes $3k+18$ clocks: \textbf{168} normally, \textbf{63} when both copies stop at codon 15.
+}
+
+\block{Results: eight patients, all correct}{
+\begin{center}
+\begin{tabular}{@{}cllll@{}}
+\toprule
+& Patient & Copy 1 & Copy 2 & Verdict \\
+\midrule
+0 & Healthy & none & none & \textbf{\textcolor{green!50!black}{NORMAL}} \\
+1 & Silent, codon 6 & 6 silent & none & \textbf{\textcolor{green!50!black}{NORMAL}} \\
+2 & Sickle trait (AS) & 6 missense & none & \textbf{\textcolor{gold}{CARRIER}} \\
+3 & Sickle disease (SS) & 6 missense & 6 missense & \textbf{\textcolor{accent}{AFFECTED}} \\
+4 & $\beta$-thal trait & 15 nonsense & none & \textbf{\textcolor{gold}{CARRIER}} \\
+5 & $\beta$-thal major & 15 nonsense & 15 nonsense & \textbf{\textcolor{accent}{AFFECTED}} \\
+6 & Sickle/$\beta$-thal & 6 missense & 15 nonsense & \textbf{\textcolor{accent}{AFFECTED}} \\
+7 & HbE/$\beta$-thal & 15 nonsense & 26 missense & \textbf{\textcolor{accent}{AFFECTED}} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{4mm}
+\begin{center}\vspace{-2mm}
+\bignum{25.8\%}{fewer false alarms than a bit comparator (116 of 450 changes are silent)}\hfill
+\bignum{0}{mismatches in 10{,}458 test cases}\hfill
+\bignum{62.5\%}{fewer clocks when both copies stop early}\hfill
+\bignum{1\%}{of a Basys 3 FPGA}
+\end{center}
+}
+
+\block{Every possible single-letter change}{
+\begin{tikzfigure}
+\includegraphics[width=0.49\linewidth]{figs/classes.pdf}\hfill
+\includegraphics[width=0.49\linewidth]{figs/latency.pdf}
+\end{tikzfigure}
+All 450 single-base changes in codons 1--50: 116 silent, 320 missense, 14 nonsense. Most silent changes are in the 3rd base.
+}
+
+\block{A bug we found and fixed}{
+Our first design stopped at the first STOP codon in \emph{either} copy. For HbE/$\beta$-thalassaemia (patient 7) it never reached HbE at codon 26 and reported \textbf{CARRIER} for an \textbf{affected} patient. A DONE flip-flop per copy fixed it. Over 100{,}000 random two-copy patients the old rule was wrong \textbf{1.82\%} of the time; the fix costs 3.2\% more clocks on average.
+}
+
+\block{Limits and next steps}{
+Substitutions only (not insertions, deletions or splice-site changes such as IVS1-5); first 50 codons; two copies stored separately; not a medical device. Next: run on the Basys 3 board, add a table of known harmless variants, cover the whole gene.
+
+\vspace{4mm}
+{\footnotesize \textbf{References:} Ingram, Nature 1956 $\cdot$ Kato et al., Nat Rev Dis Primers 2018 $\cdot$ PIB, 1 July 2023 $\cdot$ Fucharoen \& Weatherall, CSH Perspect Med 2012 $\cdot$ Huisman et al., Syllabus of Thalassemia Mutations 1997 $\cdot$ NCBI RefSeq NM\_000518.5 $\cdot$ Mano \& Ciletti, Digital Design 2018.}
+}
+
+\end{columns}
+\end{document}

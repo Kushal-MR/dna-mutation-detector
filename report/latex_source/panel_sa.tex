@@ -1,0 +1,37 @@
+\documentclass[border=3pt]{standalone}
+\usepackage[T1]{fontenc}\usepackage{helvet}\renewcommand{\familydefault}{\sfdefault}
+\usepackage{tikz}\usetikzlibrary{positioning}
+\definecolor{navy}{HTML}{14365D}
+\begin{document}
+\begin{tikzpicture}[font=\sffamily\small,
+  seg/.style={draw=black, fill=black, minimum width=9mm, minimum height=13mm, text=red!80!orange, font=\sffamily\bfseries\Large, inner sep=0pt},
+  led/.style={circle, draw=black!60, minimum size=4.2mm, inner sep=0pt, fill=#1},
+  lbl/.style={font=\sffamily\scriptsize, text=black!70}]
+\fill[rounded corners=4pt, black!4] (-0.4,0.95) rectangle (12.4,-7.5);
+\draw[rounded corners=4pt, navy, thick] (-0.4,0.95) rectangle (12.4,-7.5);
+\node[anchor=west, navy, font=\sffamily\bfseries] at (-0.2,0.55) {RESULT PANEL (Logisim) \quad patient 7: HbE/$\beta$-thalassaemia};
+\node[seg] (p) at (0.6,-0.7) {7}; \node[lbl, below=1mm of p] {Patient};
+\node[seg] (n1) at (2.6,-0.7) {5}; \node[seg, right=0.5mm of n1] (n2) {0}; \node[lbl, below=1mm of n1, xshift=4.8mm] {Codon reached};
+\node[led=black!12] at (5.4,-0.3) {}; \node[lbl, anchor=west] at (5.6,-0.3) {IDLE};
+\node[led=black!12] at (7.6,-0.3) {}; \node[lbl, anchor=west] at (7.8,-0.3) {SEARCH};
+\node[led=black!12] at (9.8,-0.3) {}; \node[lbl, anchor=west] at (10.0,-0.3) {READ};
+\node[led=black!12] at (5.4,-1.0) {}; \node[lbl, anchor=west] at (5.6,-1.0) {STOP FOUND};
+\node[led=yellow!90!orange] at (7.6,-1.0) {}; \node[lbl, anchor=west] at (7.8,-1.0) {\textbf{REPORT}};
+\foreach \k/\y/\f/\fb/\sil/\mis/\non/\stp in {1/-2.2/1/5/black!12/black!12/orange/orange, 2/-4.5/2/6/black!12/orange/black!12/black!12}{
+  \node[anchor=west, navy, font=\sffamily\bfseries\small] at (-0.2,\y) {Copy \k};
+  \node[seg] (a\k) at (0.6,\y-1.0) {\f}; \node[seg, right=0.5mm of a\k] (b\k) {\fb};
+  \node[lbl, below=1mm of a\k, xshift=4.8mm] {First change};
+  \node[seg] (c\k) at (3.4,\y-1.0) {0}; \node[seg, right=0.5mm of c\k] (d\k) {1};
+  \node[lbl, below=1mm of c\k, xshift=4.8mm] {Changes};
+  \node[led=\sil] at (6.2,\y-0.4) {}; \node[lbl, anchor=west] at (6.4,\y-0.4) {Silent};
+  \node[led=\mis] at (6.2,\y-1.0) {}; \node[lbl, anchor=west] at (6.4,\y-1.0) {Missense};
+  \node[led=\non] at (6.2,\y-1.6) {}; \node[lbl, anchor=west] at (6.4,\y-1.6) {Nonsense};
+  \node[led=\stp] at (9.0,\y-0.4) {}; \node[lbl, anchor=west] at (9.2,\y-0.4) {Stopped early};
+  \node[led=orange] at (9.0,\y-1.0) {}; \node[lbl, anchor=west] at (9.2,\y-1.0) {Harmful};
+}
+\node[anchor=west, navy, font=\sffamily\bfseries\small] at (-0.2,-7.0) {Genotype};
+\node[led=black!12, minimum size=6mm] at (3.2,-7.0) {}; \node[anchor=west, font=\sffamily\small] at (3.5,-7.0) {NORMAL};
+\node[led=black!12, minimum size=6mm] at (6.2,-7.0) {}; \node[anchor=west, font=\sffamily\small] at (6.5,-7.0) {CARRIER};
+\node[led=red, minimum size=6mm] at (9.0,-7.0) {}; \node[anchor=west, font=\sffamily\bfseries\small, text=red!80!black] at (9.3,-7.0) {AFFECTED};
+\end{tikzpicture}
+\end{document}
