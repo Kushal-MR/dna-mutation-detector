@@ -100,14 +100,14 @@ $E=\mathrm{REC}\cdot\bigl[(N=50)+\mathrm{TERM}_1\,\mathrm{TERM}_2\bigr]$.
 
 \block{Built, checked and demonstrated}{
 \begin{minipage}[t]{0.42\linewidth}
-\textbf{Logisim-evolution 3.9.0:} 13 circuits, 67 flip-flop bits, labelled result panel, 3-bit patient selector.\\[3mm]
+\textbf{Logisim-evolution 3.9.0:} one screen: controls, one \emph{DNA detector chip} and the result panel. Inside the chip, 5 labelled stages; 14 circuits, 67 flip-flop bits.\\[3mm]
 \textbf{Verilog + Icarus:} same equations, self-checking testbenches.\\[3mm]
 \textbf{Basys 3 FPGA:} 226 LUTs, 113 flip-flops, about \textbf{1\%} of the chip (Yosys estimate).\\[3mm]
 \textbf{Python golden model} gives every expected answer independently.
 \end{minipage}\hfill
 \begin{minipage}[t]{0.55\linewidth}
-\vspace{0pt}\includegraphics[width=\linewidth]{panel_sa.pdf}\\[1mm]
-{\footnotesize Result panel after a run for patient 7 (drawing): copy 1 stops at codon 15, copy 2 has HbE at codon 26, verdict AFFECTED.}
+\vspace{0pt}\includegraphics[width=\linewidth]{figs/logisim_main.png}\\[1mm]
+{\footnotesize The Logisim circuit after a run for patient 7: copy 1 stops at codon 15 (nonsense), copy 2 has HbE at codon 26 (missense), verdict AFFECTED.}
 \end{minipage}
 }
 

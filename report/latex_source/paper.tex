@@ -138,7 +138,14 @@ Our first version used $E=\mathrm{REC}\cdot[(N=50)+\mathrm{NS}_1+\mathrm{NS}_2]$
 
 \section{Implementation}
 \subsection{Logisim-evolution}
-The circuit was built in Logisim-evolution 3.9.0 \cite{logisim} as one project of 13 circuits: the top level and 12 subcircuits for the blocks of Fig.~\ref{fig:block}. The top level is laid out in labelled regions (controls, DNA memories, codon framing, control, classify and record, decide and display) with a result panel of hex displays and coloured LEDs. Table~\ref{tab:inv} lists the components. The design holds 67 flip-flop bits in total.
+The circuit was built in Logisim-evolution 3.9.0 \cite{logisim} as one project of 14 circuits. The top level fits on one screen (Fig.~\ref{fig:logisim}): the controls and the list of stored patients on the left, a single subcircuit, the DNA detector chip, in the middle, and a result panel of hex displays and coloured LEDs on the right. The chip holds the whole datapath and controller, laid out left to right in five labelled stages that follow Fig.~\ref{fig:block} (read the DNA, make codons, control, compare and record, decide and display) and built from 12 further subcircuits, one per block. Table~\ref{tab:inv} lists the components. The design holds 67 flip-flop bits in total.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{figs/logisim_main.png}
+\caption{Top level of the Logisim circuit after a run for patient~7: copy~1 stops at codon~15 (nonsense), copy~2 has HbE at codon~26 (missense), verdict AFFECTED.}
+\label{fig:logisim}
+\end{figure}
 
 \begin{table}[t]
 \centering
