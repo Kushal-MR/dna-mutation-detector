@@ -92,10 +92,10 @@ def mod3():
     c = Circuit("Mod3_Counter", REG)
     pins(c, [("READ", 1), ("LOAD", 1), ("CLK", 1)], [("Q1", 1), ("Q0", 1)], x_out=1180)
     g = Grid(c, 360)
-    dff(g, "FF1", "D1", "Q1", "Q1'"); dff(g, "FF0", "D0", "Q0", "Q0'")
+    dff(g, "FF1", "D1", "Q1", "Q1_n"); dff(g, "FF0", "D0", "Q0", "Q0_n")
     g.newcol()
-    AND(g, ["READ", "Q1'", "Q0"], "D1")
-    AND(g, ["READ", "Q1'", "Q0'"], "T0")
+    AND(g, ["READ", "Q1_n", "Q0"], "D1")
+    AND(g, ["READ", "Q1_n", "Q0_n"], "T0")
     OR(g, ["T0", "LOAD"], "D0")
     texts(c, 600, 360, ["Mod-3 counter (counts the 3 bases of a codon): 00 -> 01 -> 10 -> 00",
                         "Free-running form: D1 = Q1'Q0 , D0 = Q1'Q0'  (state 11 unused -> 00)",
@@ -108,21 +108,21 @@ def fsm():
          [("Q2", 1), ("Q1", 1), ("Q0", 1), ("CLR", 1), ("SEARCH", 1), ("SHIFT", 1),
           ("CLASSIFY", 1), ("LATCH", 1), ("SHOW", 1)], x_out=1720)
     g = Grid(c, 360, maxh=420, colw=400)
-    dff(g, "FF2", "D2", "Q2", "Q2'"); dff(g, "FF1", "D1", "Q1", "Q1'"); dff(g, "FF0", "D0", "Q0", "Q0'")
+    dff(g, "FF2", "D2", "Q2", "Q2_n"); dff(g, "FF1", "D1", "Q1", "Q1_n"); dff(g, "FF0", "D0", "Q0", "Q0_n")
     g.newcol()
-    AND(g, ["Q2'", "Q1'", "Q0'"], "CLR")        # IDLE 000
-    AND(g, ["Q2'", "Q1'", "Q0"], "SEARCH")      # 001
-    AND(g, ["Q2'", "Q1", "Q0'"], "CLASSIFY")    # READ 010
-    AND(g, ["Q2'", "Q1", "Q0"], "LATCH")        # STOP_FOUND 011
-    AND(g, ["Q2", "Q1'", "Q0'"], "SHOW")        # REPORT 100
+    AND(g, ["Q2_n", "Q1_n", "Q0_n"], "CLR")        # IDLE 000
+    AND(g, ["Q2_n", "Q1_n", "Q0"], "SEARCH")      # 001
+    AND(g, ["Q2_n", "Q1", "Q0_n"], "CLASSIFY")    # READ 010
+    AND(g, ["Q2_n", "Q1", "Q0"], "LATCH")        # STOP_FOUND 011
+    AND(g, ["Q2", "Q1_n", "Q0_n"], "SHOW")        # REPORT 100
     g.newcol()
-    NOT(g, "R", "R'"); NOT(g, "A", "A'")
-    AND(g, ["SHOW", "R'"], "T2")
+    NOT(g, "R", "R_n"); NOT(g, "A", "A_n")
+    AND(g, ["SHOW", "R_n"], "T2")
     OR(g, ["LATCH", "T2"], "D2")
     AND(g, ["SEARCH", "A"], "T1")
     OR(g, ["T1", "CLASSIFY"], "D1")
     g.newcol()
-    AND(g, ["CLR", "S"], "U0"); AND(g, ["SEARCH", "A'"], "U1"); AND(g, ["CLASSIFY", "E"], "U2")
+    AND(g, ["CLR", "S"], "U0"); AND(g, ["SEARCH", "A_n"], "U1"); AND(g, ["CLASSIFY", "E"], "U2")
     OR(g, ["U0", "U1", "U2"], "D0")
     OR(g, ["SEARCH", "CLASSIFY"], "SHIFT")
     texts(c, 700, 520, [
@@ -186,11 +186,11 @@ def classifier():
     cmp(g, 6, "REF", "PAT", "CE"); cmp(g, 5, "REF_AA", "PAT_AA", "AE")
     cmp(g, 5, "PAT_AA", "STOP", "PS"); cmp(g, 5, "REF_AA", "STOP", "RS")
     g.newcol()
-    NOT(g, "CE", "CE'"); NOT(g, "AE", "AE'"); NOT(g, "RS", "RS'")
-    AND(g, ["CE'", "AE'"], "C1")
-    AND(g, ["PS", "RS'"], "T")
+    NOT(g, "CE", "CE_n"); NOT(g, "AE", "AE_n"); NOT(g, "RS", "RS_n")
+    AND(g, ["CE_n", "AE_n"], "C1")
+    AND(g, ["PS", "RS_n"], "T")
     OR(g, ["AE", "T"], "U")
-    AND(g, ["CE'", "U"], "C0")
+    AND(g, ["CE_n", "U"], "C0")
     g.newcol()
     split(g, "CLASS", 2, [("C0", 1), ("C1", 1)])
     AND(g, ["C1", "C0"], "NS")
@@ -206,10 +206,10 @@ def strobe_logic():
     pins(c, [("SEARCH", 1), ("READ", 1), ("ATG", 1), ("Q1", 1), ("Q0", 1), ("N", 6), ("TERM1", 1), ("TERM2", 1)],
          [("LOAD", 1), ("INC", 1), ("REC", 1), ("E", 1)], x_out=1500)
     g = Grid(c, 400, maxh=420)
-    NOT(g, "Q1", "Q1'"); NOT(g, "Q0", "Q0'")
+    NOT(g, "Q1", "Q1_n"); NOT(g, "Q0", "Q0_n")
     AND(g, ["SEARCH", "ATG"], "LOAD")
-    AND(g, ["READ", "Q1", "Q0'"], "INC")
-    AND(g, ["READ", "Q1'", "Q0'"], "REC")
+    AND(g, ["READ", "Q1", "Q0_n"], "INC")
+    AND(g, ["READ", "Q1_n", "Q0_n"], "REC")
     g.newcol()
     const(g, "FIFTY", 6, 50); cmp(g, 6, "N", "FIFTY", "LAST")
     AND(g, ["TERM1", "TERM2"], "BOTH_STOPPED")
@@ -257,9 +257,9 @@ def class_leds():
     pins(c, [("WORST", 2)], [("SILENT", 1), ("MISSENSE", 1), ("NONSENSE", 1)], x_out=980)
     g = Grid(c, 400, maxh=400)
     split(g, "WORST", 2, [("W0", 1), ("W1", 1)])
-    NOT(g, "W1", "W1'"); NOT(g, "W0", "W0'")
+    NOT(g, "W1", "W1_n"); NOT(g, "W0", "W0_n")
     g.newcol()
-    AND(g, ["W1'", "W0"], "SILENT"); AND(g, ["W1", "W0'"], "MISSENSE"); AND(g, ["W1", "W0"], "NONSENSE")
+    AND(g, ["W1_n", "W0"], "SILENT"); AND(g, ["W1", "W0_n"], "MISSENSE"); AND(g, ["W1", "W0"], "NONSENSE")
     texts(c, 420, 320, ["2-to-4 decode of the worst class for the result LEDs (00 NORMAL lights nothing)"])
 
 def genotype():
@@ -267,11 +267,11 @@ def genotype():
     pins(c, [("HARM1", 1), ("HARM2", 1), ("SHOW", 1)], [("NORMAL", 1), ("CARRIER", 1), ("AFFECTED", 1)],
          x_out=1200)
     g = Grid(c, 400, maxh=300)
-    NOT(g, "HARM1", "H1'"); NOT(g, "HARM2", "H2'")
-    AND(g, ["H1'", "H2'", "SHOW"], "NORMAL")
+    NOT(g, "HARM1", "H1_n"); NOT(g, "HARM2", "H2_n")
+    AND(g, ["H1_n", "H2_n", "SHOW"], "NORMAL")
     AND(g, ["HARM1", "HARM2", "SHOW"], "AFFECTED")
     g.newcol()
-    AND(g, ["HARM1", "H2'", "SHOW"], "X1"); AND(g, ["H1'", "HARM2", "SHOW"], "X2")
+    AND(g, ["HARM1", "H2_n", "SHOW"], "X1"); AND(g, ["H1_n", "HARM2", "SHOW"], "X2")
     OR(g, ["X1", "X2"], "CARRIER")
     texts(c, 420, 400, ["NORMAL = H1'.H2'   CARRIER = H1 XOR H2   AFFECTED = H1.H2   (all shown only in REPORT)"])
 

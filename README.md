@@ -7,7 +7,9 @@ Team: Lakkuru Ramteja (1RV25CS093), Kushal M R (1RV25CS091), Manas Saxena (1RV25
 |---|---|
 | `logisim/DNA_Detector.circ` | The whole circuit in ONE Logisim-evolution file: a one-screen front panel plus the `Detector_Core` sheet (5 stages) |
 | `DEMO_GUIDE.md` | How to run the demo, what each patient shows, and what to say for each block |
-| `report/DNA_Mutation_Detector_Paper.pdf` | 6-page IEEE-style research paper (the EL report) |
+| `report/DNA_Mutation_Detector_EL_Report.pdf` | 20-page project report (`.docx` beside it to edit) |
+| `report/DNA_Mutation_Detector_Presentation.pptx` | Presentation in the RVCE template, with speaker notes for three people |
+| `report/DNA_Mutation_Detector_Paper.pdf` | 6-page IEEE-style research paper |
 | `report/EL_Abstract_3_pages.pdf` | 3-page abstract: title, block diagram, components, tools, working, outcomes |
 | `report/EL_Poster_A1.pdf` | A1 portrait poster |
 | `report/figs/` | Timing, mutation-class and latency figures (PDF and PNG) |
