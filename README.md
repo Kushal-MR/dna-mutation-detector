@@ -12,8 +12,19 @@ Team: Lakkuru Ramteja (1RV25CS093), Kushal M R (1RV25CS091), Manas Saxena (1RV25
 | `report/EL_Poster_A1.pdf` | A1 portrait poster |
 | `report/figs/` | Timing, mutation-class and latency figures (PDF and PNG) |
 | `report/latex_source/` | LaTeX source of paper, abstract and poster (upload the folder to Overleaf to edit) |
+| `web/` | DNA scanner website: a 3D front end for the same circuit |
 | `verilog/` | Same design in Verilog, testbenches, Basys 3 wrapper and pin file |
 | `checker/` | Python golden model, circuit simulator/checker, figure script |
+
+## DNA scanner website
+Shows the DNA moving through a scanner, the codons side by side, the five circuit stages with live values, a waveform and the verdict. Click any DNA letter to make your own mutation.
+- **Without Logisim:** open `web/index.html` in Chrome or Edge. The page simulates the gates and flip-flops exported from `DNA_Detector.circ`. No internet needed.
+- **With real Logisim behind it (Windows):** double-click `web/live/start-live.bat`. It finds `logisim-evolution-...-all.jar`, loads the circuit and opens the page, which then says "Live: Logisim 3.7.2". Needs Java 16 or newer. If Logisim stops, the page says so and carries on by itself.
+- **Mac or Linux:** `java -cp logisim-evolution-3.7.2-all.jar:web/live/bridge.jar LogisimBridge logisim/DNA_Detector.circ web`, then open http://localhost:8086.
+
+A run is computed as soon as you pick a patient, and Scan plays it back at a speed you can follow.
+
+If you edit the circuit, run `python3 web/tools/export_netlist.py`, then `node web/tools/verify.js logisim-evolution-3.7.2-all.jar`. That compares the page's engine with Logisim on 44 wires at every clock. On 29 Dec: 518 runs, 87,437 clock samples, 0 mismatches on both 3.7.2 and 3.9.0.
 
 ## Run the demo in Logisim (3.7 or later)
 Full step-by-step demo and viva script: **`DEMO_GUIDE.md`**.

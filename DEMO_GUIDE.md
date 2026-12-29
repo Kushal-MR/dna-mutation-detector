@@ -25,6 +25,16 @@ Open `logisim/DNA_Detector.circ`. You land on the **front panel** (sheet `DNA_De
 
 Tip: Start and Reset are push buttons, so the clock has to be running (step "Once") when you click them.
 
+### Showing the website first
+1. Double-click `web/live/start-live.bat` before the evaluators arrive and check that the badge says "Live: Logisim". Press Full screen.
+2. Pick patient 3 and press Scan. It pauses by itself at codon 6, where GAG became GTG. Point at the red codon, then at the red classifier boxes in the circuit below.
+3. At AFFECTED, point at the two harmful copies and the sickled cells (an illustration, not measured data).
+4. Open the Waveform tab and step with the arrow keys to show REC pulsing once every 3 clocks.
+5. Pick patient 0 and let an evaluator click any DNA letter, then scan it.
+6. Open `logisim/DNA_Detector.circ` in Logisim and run the same patient to show the circuit itself.
+
+If they ask whether it is a recording: no. In live mode Logisim runs the circuit for the chosen patient, and Scan plays that run back slowly.
+
 ### What each patient should show (checked in Logisim and by the test program)
 
 | PATIENT | Who | Copy 1 | Copy 2 | VERDICT |

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DNA mutation scanner</title>
+<meta name="claude:search" content="An interactive 3D demo of a digital logic circuit that reads two copies of a gene and reports NORMAL, CARRIER or AFFECTED. Pick one of 8 patients or change any DNA letter, then play, pause or step the clock and watch the helix, codons, circuit blocks and waveform move together. Dark teal page with red blood cells; a logic simulator and biology explainer.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <h1>DNA mutation scanner</h1>
+  <p>A digital logic circuit that reads both copies of a gene and finds harmful mutations</p>
+  <span id="engine" role="status">Loading the circuit</span>
+  <button id="full" type="button">Full screen</button>
+</header>
+
+<main>
+  <section id="stage" aria-label="3D view of the patient's DNA passing through the scanner">
+    <canvas id="helix"></canvas>
+    <span class="tag" id="tag1">Copy 1, from one parent</span>
+    <span class="tag" id="tag2">Copy 2, from the other parent</span>
+    <span class="flag" id="flag1" hidden></span>
+    <span class="flag" id="flag2" hidden></span>
+    <p id="no3d" hidden>This browser can't show the 3D view. Everything else still works.</p>
+  </section>
+
+  <section id="transport" aria-label="Playback">
+    <button id="scan" type="button">Scan</button>
+    <button id="back" type="button" aria-label="Back one clock">◀ Step</button>
+    <button id="step" type="button" aria-label="Forward one clock">Step ▶</button>
+    <label class="grow"><span>Clock <b id="clk">0</b> of <b id="clkmax">0</b></span><input id="seek" type="range" min="0" max="1" value="0"></label>
+    <label><span>Speed <b id="hz">14 per second</b></span><input id="speed" type="range" min="0" max="5" value="3" step="1"></label>
+    <button id="end" type="button">Skip to result</button>
+  </section>
+
+  <section id="codons" aria-label="Codon comparison">
+    <p id="say" aria-live="off"></p>
+    <div id="strip" tabindex="0" aria-label="All codons, scroll sideways"><div id="rows"></div></div>
+  </section>
+
+  <section id="circuit" aria-label="Circuit">
+    <div class="bar">
+      <h2>Inside the circuit</h2>
+      <div role="tablist" aria-label="Circuit view">
+        <button id="tab-blocks" type="button" role="tab" aria-selected="true" aria-controls="blocks">Blocks</button>
+        <button id="tab-waves" type="button" role="tab" aria-selected="false" aria-controls="waves">Waveform</button>
+      </div>
+    </div>
+    <div class="scroll" id="blocks" role="tabpanel" aria-labelledby="tab-blocks"><svg id="schem" viewBox="0 0 1040 250" role="img" aria-label="Five stages of the detector with live values"></svg></div>
+    <div class="scroll" id="waves" role="tabpanel" aria-labelledby="tab-waves" hidden><svg id="wave" viewBox="0 0 1040 250" role="img" aria-label="Signal waveform around the current clock"></svg></div>
+  </section>
+
+  <aside>
+    <section id="people" aria-label="Choose a patient"><h2>Choose a patient</h2><div id="list" role="radiogroup" aria-label="Patient"></div></section>
+    <section id="verdict" aria-live="polite">
+      <canvas id="cells" hidden></canvas>
+      <div id="vtext">
+        <h2 id="vword"></h2>
+        <p id="vwhy"></p>
+        <div id="copies"></div>
+        <div id="map" aria-hidden="true"></div>
+        <p id="vbody"></p>
+        <p id="vsrc"></p>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<footer>
+  <p>The circuit counts any missense or nonsense change as harmful, reads the first 50 codons and looks for single-letter changes only. It is a college logic-design project, not a medical test. Blood cells are illustrations.</p>
+  <p>Keys: space plays or pauses, left and right arrows step, 0 to 7 pick a patient.</p>
+</footer>
+
+<script src="vendor/three.min.js"></script>
+<script src="js/netlist.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/bio.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/panels.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
