@@ -13,7 +13,8 @@ Team: Lakkuru Ramteja (1RV25CS093), Kushal M R (1RV25CS091), Manas Saxena (1RV25
 | `report/EL_Abstract_3_pages.pdf` | 3-page abstract: title, block diagram, components, tools, working, outcomes |
 | `report/EL_Poster_A1.pdf` | A1 portrait poster |
 | `report/figs/` | Timing, mutation-class and latency figures (PDF and PNG) |
-| `report/latex_source/` | LaTeX source of paper, abstract and poster (upload the folder to Overleaf to edit) |
+| `report/latex_source/` | LaTeX source of paper and abstract (upload the folder to Overleaf to edit). `poster.tex` there is the older poster |
+| `report/poster_source/` | Source of the current poster: `gen.py` writes `poster.html`, `make_pdf.js` turns it into the PDF |
 | `web/` | DNA scanner website: a 3D front end for the same circuit |
 | `verilog/` | Same design in Verilog, testbenches, Basys 3 wrapper and pin file |
 | `checker/` | Python golden model, circuit simulator/checker, figure script |
